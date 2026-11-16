@@ -16,6 +16,8 @@ func _physics_process(delta: float) -> void:
 	ray.target_position = direction 
 	ray.force_raycast_update()
 	if ray.is_colliding():
+		var hit_point = ray.get_collision_point()
+		particles.global_position = hit_point
 		mesh.visible = false
 		particles.emitting = true
 		await get_tree().create_timer(1.0).timeout

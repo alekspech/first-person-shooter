@@ -5,6 +5,8 @@ const WALK_SPEED = 5.0
 const SPRINT_SPEED = 8.0
 const JUMP_VELOCITY = 5
 const SENSETIVITY = 0.003
+const FIRE_INTERVAL = 0.25
+var fire_cooldown = 0
 
 const BOB_FREQ = 2.0
 const BOB_AMP = 0.08
@@ -27,7 +29,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		head.rotate_y(-event.relative.x * SENSETIVITY)
 		camera.rotate_x(-event.relative.y * SENSETIVITY)
-		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-60), deg_to_rad(60))
+		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-90), deg_to_rad(90))
 		
 		
 func _physics_process(delta: float) -> void:
@@ -63,13 +65,15 @@ func _physics_process(delta: float) -> void:
 	var velocity_clamped = clamp(velocity.length(), 0.5, SPRINT_SPEED * 2)
 	var target_fov = BASE_FOV + CHANGE_FOV * velocity_clamped
 	camera.fov =  lerp(camera.fov, target_fov, delta * 8)
-	if Input.is_action_pressed("shoot"):
-		if !weapon_animation.is_playing():
-			weapon_animation.play("Shoot")
-			bullet = bullet_scene.instantiate()
-			bullet.position = weapon_barrel.global_position
-			bullet.transform.basis = weapon_barrel.global_transform.basis
-			get_parent().add_child(bullet)
+	fire_cooldown = maxf(0.0 , fire_cooldown - delta) 
+	if Input.is_action_pressed("shoot") and fire_cooldown <= 0.0:	
+		#if !weapon_animation.is_playing():
+		fire_cooldown = FIRE_INTERVAL
+		weapon_animation.play("Shoot")
+		bullet = bullet_scene.instantiate()
+		bullet.position = weapon_barrel.global_position
+		bullet.transform.basis = weapon_barrel.global_transform.basis
+		get_parent().add_child(bullet)
 	move_and_slide()
 
 func _headbob (time) -> Vector3:
