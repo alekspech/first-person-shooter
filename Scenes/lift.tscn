@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://cy5hcq1rx8hub"]
+
+[ext_resource type="Script" uid="uid://yvynjeuhb3h1" path="res://Scripts/lift.gd" id="1_ktncp"]
+
+[node name="Node3D" type="Node3D" unique_id=690568442]
+
+[node name="CSGBox3D" type="CSGBox3D" parent="." unique_id=941531045]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6119385, -0.29022217, -1.1931152)
+use_collision = true
+size = Vector3(10.223877, 0.41955566, 6.944824)
+script = ExtResource("1_ktncp")

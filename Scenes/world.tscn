@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://p64bod06c7vu" path="res://Scripts/player.gd" id="2_8j60k"]
 [ext_resource type="PackedScene" uid="uid://tkqowjlmh418" path="res://Scenes/usp.tscn" id="3_5ukr8"]
 [ext_resource type="PackedScene" uid="uid://r0khjnt0yuin" path="res://Scenes/Crypt.tscn" id="4_o06y3"]
+[ext_resource type="PackedScene" uid="uid://cy5hcq1rx8hub" path="res://Scenes/lift.tscn" id="5_fo5ed"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_f3sb7"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -36,7 +37,7 @@ shadow_enabled = true
 environment = SubResource("Environment_tlwt5")
 
 [node name="Floor" type="CSGBox3D" parent="." unique_id=1999603113]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.41992474, 0.18025589, 66.84151)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.44006634, 0.19282913, 66.80727)
 use_collision = true
 size = Vector3(100, 0.001, 210.89307)
 material = SubResource("StandardMaterial3D_xrivr")
@@ -216,3 +217,6 @@ outer_radius = 1.676
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.615453, 19.20628, 129.21352)
 use_collision = true
 size = Vector3(14.044922, 1, 16.041992)
+
+[node name="Lift" parent="." unique_id=690568442 instance=ExtResource("5_fo5ed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.77454, 0.69332886, 71.02749)
