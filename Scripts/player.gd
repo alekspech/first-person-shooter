@@ -66,3 +66,6 @@ func _physics_process(delta: float) -> void:
 		bullet.transform.basis = weapon_barrel.global_transform.basis
 		get_parent().add_child(bullet)
 	move_and_slide()
+
+func _enter_tree() -> void:
+	add_to_group("player")

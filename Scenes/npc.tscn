@@ -1,0 +1,24 @@
+[gd_scene format=3 uid="uid://cq8wrkado8a0b"]
+
+[ext_resource type="Script" uid="uid://bw7ykmrh53huf" path="res://Scripts/npc.gd" id="1_acqhf"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2e3ys"]
+albedo_color = Color(1, 0.07450981, 0, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_xd0kj"]
+material = SubResource("StandardMaterial3D_2e3ys")
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_xd0kj"]
+
+[node name="Node3D" type="CharacterBody3D" unique_id=1523259066]
+script = ExtResource("1_acqhf")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1943218341]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9900832, 0)
+mesh = SubResource("CapsuleMesh_xd0kj")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1158756553]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.010371, 0)
+shape = SubResource("CapsuleShape3D_xd0kj")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=931088950]
