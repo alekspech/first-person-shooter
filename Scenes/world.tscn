@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://r0khjnt0yuin" path="res://Scenes/Crypt.tscn" id="4_o06y3"]
 [ext_resource type="PackedScene" uid="uid://cy5hcq1rx8hub" path="res://Scenes/lift.tscn" id="5_fo5ed"]
 [ext_resource type="PackedScene" uid="uid://cq8wrkado8a0b" path="res://Scenes/npc.tscn" id="6_5ukr8"]
+[ext_resource type="PackedScene" path="res://Scenes/ak47.tscn" id="7_ak47"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_f3sb7"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -62,6 +63,9 @@ fov = 68.3
 
 [node name="WeaponPosition" type="Node3D" parent="Player/Head/Camera3D" unique_id=1335591081]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4545225, -0.44272804, -0.6652734)
+
+[node name="AK47" parent="Player/Head/Camera3D/WeaponPosition" unique_id=274285408 instance=ExtResource("7_ak47")]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 0.039186954, 0.27033877, -0.046095967)
 
 [node name="USP" parent="Player/Head/Camera3D/WeaponPosition" unique_id=616665079 instance=ExtResource("3_5ukr8")]
 

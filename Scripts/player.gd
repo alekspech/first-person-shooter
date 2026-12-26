@@ -37,7 +37,7 @@ const UNIT := 0.0254
 # --- Максимальные скорости по оружию (юниты/с) ---
 const SPEED_KNIFE_C4 := 250.0   # нож / бомба C4
 const SPEED_PISTOL := 225.0     # пистолет (USP-S)
-const SPEED_RIFLE := 220.0      # винтовки (215-225)
+const SPEED_AK47 := 215.0       # AK-47 (винтовки 215-225)
 const SPEED_SNIPER := 200.0     # снайперские винтовки (AWP)
 const CROUCH_SPEED_MULT := 0.34 # в приседе ~34% скорости
 const CROUCH_ACCELERATE_MULT := 2.0 # в приседе разгон резче, иначе скорость 76.5 ед/с меньше STOP_SPEED (80) и трение почти гасит разгон
@@ -64,17 +64,24 @@ const MOVE_SPREAD_MAX := 5.0            # на полной скорости 5x
 const AIR_SPREAD_MULT := 5.0
 
 const SENSETIVITY := 0.003
-const FIRE_INTERVAL := 0.25
+const FIRE_INTERVAL_AK47 := 0.1   # ~600 выстрелов/мин
+const FIRE_INTERVAL_USP := 0.25
+const WEAPON_SWITCH_TIME := 0.25  # задержка перед выстрелом после смены оружия
 const BASE_FOV := 90
 
 var fire_cooldown := 0.0
+var fire_interval := FIRE_INTERVAL_USP
 var weapon_speed_units := SPEED_PISTOL
+var current_weapon_id := ""
 var posture: int = Posture.STAND
 
 @onready var head = $Head
 @onready var camera = $Head/Camera3D
-@onready var weapon_animation = $Head/Camera3D/WeaponPosition/USP/AnimationPlayer
-@onready var weapon_barrel = $Head/Camera3D/WeaponPosition/USP/RayCast3D
+@onready var ak_weapon: Node3D = $Head/Camera3D/WeaponPosition/AK47
+@onready var usp_weapon: Node3D = $Head/Camera3D/WeaponPosition/USP
+var weapon_animation: AnimationPlayer
+var weapon_barrel: RayCast3D
+var _weapons: Dictionary = {}
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var player_mesh: MeshInstance3D = $MeshInstance3D
 
@@ -100,6 +107,8 @@ var _camera_local_y := 0.0
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_setup_collider()
+	_setup_weapons()
+	_switch_weapon("ak47")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,6 +119,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# --- Смена оружия: 1 — AK-47, 2 — пистолет USP ---
+	if Input.is_action_just_pressed("weapon_1"):
+		_switch_weapon("ak47")
+	elif Input.is_action_just_pressed("weapon_2"):
+		_switch_weapon("usp")
+
 	_update_posture()
 
 	var on_floor := is_on_floor()
@@ -153,7 +168,7 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	if Input.is_action_pressed("shoot") and fire_cooldown <= 0.0:
 		# if !weapon_animation.is_playing():
-		fire_cooldown = FIRE_INTERVAL
+		fire_cooldown = fire_interval
 		weapon_animation.play("Shoot")
 		bullet = bullet_scene.instantiate()
 		bullet.position = weapon_barrel.global_position
@@ -173,13 +188,47 @@ func _enter_tree() -> void:
 #  СКОРОСТЬ ОРУЖИЯ
 # ============================================================================
 
+func _setup_weapons() -> void:
+	_weapons = {
+		"ak47": {
+			"node": ak_weapon,
+			"animation": ak_weapon.get_node("AnimationPlayer"),
+			"barrel": ak_weapon.get_node("RayCast3D"),
+			"speed_units": SPEED_AK47,
+			"fire_interval": FIRE_INTERVAL_AK47,
+		},
+		"usp": {
+			"node": usp_weapon,
+			"animation": usp_weapon.get_node("AnimationPlayer"),
+			"barrel": usp_weapon.get_node("RayCast3D"),
+			"speed_units": SPEED_PISTOL,
+			"fire_interval": FIRE_INTERVAL_USP,
+		},
+	}
+
+
+func _switch_weapon(weapon_id: String) -> void:
+	if weapon_id == current_weapon_id or not _weapons.has(weapon_id):
+		return
+	current_weapon_id = weapon_id
+	for id in _weapons:
+		var w: Dictionary = _weapons[id]
+		(w["node"] as Node3D).visible = id == weapon_id
+		(w["animation"] as AnimationPlayer).stop()
+	var weapon: Dictionary = _weapons[weapon_id]
+	weapon_animation = weapon["animation"]
+	weapon_barrel = weapon["barrel"]
+	weapon_speed_units = weapon["speed_units"]
+	fire_interval = weapon["fire_interval"]
+	fire_cooldown = maxf(fire_cooldown, WEAPON_SWITCH_TIME)
+
+
 func _get_weapon_speed_units() -> float:
-	# Сейчас в руках только пистолет (225 ед/с).
-	# Для других оружий достаточно менять weapon_speed_units:
+	# Скорость берётся из активного оружия:
+	#   AK-47         -> SPEED_AK47 (215)
+	#   пистолет USP  -> SPEED_PISTOL (225)
 	#   нож / C4      -> SPEED_KNIFE_C4 (250)
-	#   винтовки      -> SPEED_RIFLE (215-225)
 	#   снайперки     -> SPEED_SNIPER (200)
-	#   пистолеты     -> SPEED_PISTOL (225)
 	return weapon_speed_units
 
 

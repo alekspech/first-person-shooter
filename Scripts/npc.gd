@@ -3,7 +3,6 @@ extends CharacterBody3D
 @onready var navigator = $NavigationAgent3D
 var player: CharacterBody3D
 @export var speed = 5.0
-
 func _ready() -> void:
 	await get_tree().physics_frame
 	player = get_tree().get_first_node_in_group("player") as CharacterBody3D
