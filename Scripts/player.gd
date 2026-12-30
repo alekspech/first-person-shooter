@@ -1,72 +1,37 @@
 extends CharacterBody3D
-
-# ============================================================================
-#  ДВИЖЕНИЕ В СТИЛЕ CS2
-# ============================================================================
-#  1 юнит CS ~ 1 дюйм = 0.0254 м. Все скорости/ускорения заданы в юнитах
-#  и переводятся в метры через UNIT (рост игрока 72 юнита ~ 1.83 м).
-#
-#  Что реализовано:
-#   - инерция (friction/acceleration как в Source): при отпускании клавиш
-#     игрок продолжает скользить;
-#   - контр-стрейф и микро-стрейфы (jiggle peek) — следствие CS-физики:
-#     короткое нажатие противоположной клавиши гасит скорость;
-#   - скорости по оружию: нож/C4 250, пистолет 225 (сейчас), винтовки 215-225,
-#     снайперки 200 юнитов/с;
-#   - прыжок с CS-гравитацией и высотой ~57 юнитов;
-#   - воздушный стрейф (air strafe) без W: A/D + поворот мыши;
-#   - стрейф-джамп, лонг-джамп (разгон + воздушный стрейф);
-#   - банни-хоп: зажатый пробел автоматически прыгает при касании земли,
-#     импульс сохраняется (трение в кадр прыжка не применяется), воздушные
-#     стрейфы позволяют разгоняться выше лимита 250 ед/с;
-#   - присед (Ctrl) + crouch jump: присед в воздухе поджимает ноги (коллайдер
-#     укорачивается снизу), за счёт этого можно забираться на высокие ящики
-#     и уступы; к камере привязана плавная высота глаз;
-#   - разброс стрельбы: стоя 1x, на ходу 3-5x от базового (в воздухе 5x).
-#
-#  Закомментировано (код готов, но отключён):
-#   - тихий шаг (Shift) и бонус точности в приседе;
-#   - сёрф и скольжение по рампам;
-#   - edge bug (бесшумное падение с края);
-#   - подсадки и ран-буст (run boost).
-#  Ищи блоки с пометкой "ПОКА ЗАКОММЕНТИРОВАНО" в конце файла.
-# ============================================================================
-
 const UNIT := 0.0254
 
-# --- Максимальные скорости по оружию (юниты/с) ---
-const SPEED_KNIFE_C4 := 250.0   # нож / бомба C4
-const SPEED_PISTOL := 225.0     # пистолет (USP-S)
-const SPEED_AK47 := 215.0       # AK-47 (винтовки 215-225)
-const SPEED_SNIPER := 200.0     # снайперские винтовки (AWP)
-const CROUCH_SPEED_MULT := 0.34 # в приседе ~34% скорости
-const CROUCH_ACCELERATE_MULT := 2.0 # в приседе разгон резче, иначе скорость 76.5 ед/с меньше STOP_SPEED (80) и трение почти гасит разгон
-const WALK_SPEED_MULT := 0.52   # тихий шаг ~52% (пока закомментировано)
 
-# --- Физика Source/CS2 ---
+const SPEED_KNIFE_C4 := 250.0  
+const SPEED_PISTOL := 225.0     
+const SPEED_AK47 := 215.0      
+const SPEED_SNIPER := 200.0     
+const CROUCH_SPEED_MULT := 0.34 
+const CROUCH_ACCELERATE_MULT := 2.0 
+const WALK_SPEED_MULT := 0.52   
+
+
 const GROUND_ACCELERATE := 5.5
 const AIR_ACCELERATE := 12.0
-const AIR_SPEED_CAP := 30.0             # ограничение wish-speed при разгоне в воздухе
+const AIR_SPEED_CAP := 30.0           
 const FRICTION := 5.2
-const STOP_SPEED := 80.0                # минимальная скорость для расчёта трения
-const CS_GRAVITY := 800.0 * UNIT        # 20.32 м/с^2 (sv_gravity 800)
-const JUMP_VELOCITY := 301.993 * UNIT   # ~7.67 м/с, высота прыжка ~57 юнитов
+const STOP_SPEED := 80.0               
+const CS_GRAVITY := 800.0 * UNIT       
+const JUMP_VELOCITY := 301.993 * UNIT  
 
-# --- Присед / crouch jump ---
 enum Posture { STAND, CROUCH_GROUND, CROUCH_AIR }
-const CROUCH_SCALE := 0.75              # 54/72 юнита
+const CROUCH_SCALE := 0.75              
 const CROUCH_HEADROOM_RAY_RADIUS := 0.25
 
-# --- Разброс ---
 const BASE_SPREAD_DEG := 0.35
-const MOVE_SPREAD_MIN := 3.0            # на ходу минимум 3x
-const MOVE_SPREAD_MAX := 5.0            # на полной скорости 5x
+const MOVE_SPREAD_MIN := 3.0           
+const MOVE_SPREAD_MAX := 5.0           
 const AIR_SPREAD_MULT := 5.0
 
 const SENSETIVITY := 0.003
-const FIRE_INTERVAL_AK47 := 0.1   # ~600 выстрелов/мин
+const FIRE_INTERVAL_AK47 := 0.1  
 const FIRE_INTERVAL_USP := 0.25
-const WEAPON_SWITCH_TIME := 0.25  # задержка перед выстрелом после смены оружия
+const WEAPON_SWITCH_TIME := 0.25  
 const BASE_FOV := 90
 
 var fire_cooldown := 0.0
@@ -74,7 +39,7 @@ var fire_interval := FIRE_INTERVAL_USP
 var weapon_speed_units := SPEED_PISTOL
 var current_weapon_id := ""
 var posture: int = Posture.STAND
-
+@onready var gun_position = $Head/Camera3D/WeaponPosition
 @onready var head = $Head
 @onready var camera = $Head/Camera3D
 @onready var ak_weapon: Node3D = $Head/Camera3D/WeaponPosition/AK47
@@ -90,7 +55,7 @@ var bullet = load("res://Scenes/bullet.tscn")
 var lift_scene = load("res://Scenes/lift.tscn")
 var instance
 
-# Геометрия коллайдера (вычисляется в _ready из формы сцены)
+
 var _stand_shape: ConvexPolygonShape3D
 var _crouch_shape: ConvexPolygonShape3D
 var _shape_base_y := 0.0
@@ -108,6 +73,8 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_setup_collider()
 	_setup_weapons()
+	viewmodel_right_x = gun_position.position.x
+	ak_right_x = ak_weapon.position.x
 	_switch_weapon("ak47")
 
 
@@ -155,16 +122,13 @@ func _physics_process(delta: float) -> void:
 			_accelerate(wish_dir, wishspeed, accel, delta)
 	else:
 		velocity.y -= CS_GRAVITY * delta
-		# [SURF] Здесь будет вызов _try_surf(delta, wish_dir) вместо обычной
-		# воздушной физики — см. закомментированный блок "СЁРФ" в конце файла.
 		_air_accelerate(wish_dir, wishspeed, delta)
 
-	# --- Камера (плавно опускается/поднимается при приседе) ---
+
 	_update_head(delta)
 
 	camera.fov = BASE_FOV
 
-	# --- Стрельба ---
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	if Input.is_action_pressed("shoot") and fire_cooldown <= 0.0:
 		# if !weapon_animation.is_playing():
@@ -182,11 +146,6 @@ func _physics_process(delta: float) -> void:
 
 func _enter_tree() -> void:
 	add_to_group("player")
-
-
-# ============================================================================
-#  СКОРОСТЬ ОРУЖИЯ
-# ============================================================================
 
 func _setup_weapons() -> void:
 	_weapons = {
@@ -224,11 +183,6 @@ func _switch_weapon(weapon_id: String) -> void:
 
 
 func _get_weapon_speed_units() -> float:
-	# Скорость берётся из активного оружия:
-	#   AK-47         -> SPEED_AK47 (215)
-	#   пистолет USP  -> SPEED_PISTOL (225)
-	#   нож / C4      -> SPEED_KNIFE_C4 (250)
-	#   снайперки     -> SPEED_SNIPER (200)
 	return weapon_speed_units
 
 
@@ -241,10 +195,6 @@ func _get_max_speed_units() -> float:
 	#     speed_units *= WALK_SPEED_MULT
 	return speed_units
 
-
-# ============================================================================
-#  ФИЗИКА ДВИЖЕНИЯ (модель Source / CS2)
-# ============================================================================
 
 func _apply_friction(delta: float) -> void:
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
@@ -273,9 +223,6 @@ func _accelerate(wish_dir: Vector3, wishspeed: float, accel: float, delta: float
 func _air_accelerate(wish_dir: Vector3, wishspeed: float, delta: float) -> void:
 	if wish_dir == Vector3.ZERO:
 		return
-	# В воздухе разгон ограничен: скорость вдоль wish_dir не может превысить
-	# AIR_SPEED_CAP, но за счёт поворота мыши (меняется wish_dir) можно
-	# набирать скорость — это и есть воздушный стрейф / стрейф-джамп / бхоп.
 	var air_wishspeed := minf(wishspeed, AIR_SPEED_CAP * UNIT)
 	var current_speed := velocity.x * wish_dir.x + velocity.z * wish_dir.z
 	var add_speed := air_wishspeed - current_speed
@@ -284,11 +231,6 @@ func _air_accelerate(wish_dir: Vector3, wishspeed: float, delta: float) -> void:
 	var accel_speed := minf(AIR_ACCELERATE * wishspeed * delta, add_speed)
 	velocity.x += wish_dir.x * accel_speed
 	velocity.z += wish_dir.z * accel_speed
-
-
-# ============================================================================
-#  ПРИСЕД И CROUCH JUMP
-# ============================================================================
 
 func _setup_collider() -> void:
 	_stand_shape = collision_shape.shape as ConvexPolygonShape3D
@@ -312,8 +254,7 @@ func _setup_collider() -> void:
 	_current_bottom = _stand_bottom
 	_current_top = _stand_top
 
-	# Высота глаз относительно верха коллайдера: при приседе камера
-	# опускается ровно на столько, на сколько укорачивается тело.
+	
 	_camera_local_y = camera.position.y
 	_eye_below_top = _stand_top - (head.position.y + _camera_local_y)
 
@@ -326,13 +267,10 @@ func _update_head(delta: float) -> void:
 func _update_posture() -> void:
 	var on_floor := is_on_floor()
 
-	# Приземление с поджатыми в воздухе ногами: выставляем ноги на поверхность,
-	# переходя в обычный присед на полу.
 	if posture == Posture.CROUCH_AIR and on_floor:
 		var tuck_delta := (_stand_top - _stand_bottom) * (1.0 - CROUCH_SCALE)
 		_shift_origin_up(tuck_delta)
 		_apply_collider(Posture.CROUCH_GROUND)
-	# Отрыв от пола в приседе (прыжок или сход с уступа) — поджимаем ноги.
 	elif posture == Posture.CROUCH_GROUND and not on_floor:
 		_apply_collider(Posture.CROUCH_AIR)
 
@@ -348,7 +286,6 @@ func _try_stand() -> void:
 	var crouch_delta := height * (1.0 - CROUCH_SCALE)
 
 	if posture == Posture.CROUCH_GROUND:
-		# Над головой должно хватать места для полного роста.
 		if test_move(global_transform, Vector3.UP * crouch_delta):
 			return
 		_apply_collider(Posture.STAND)
@@ -356,13 +293,11 @@ func _try_stand() -> void:
 
 	if posture == Posture.CROUCH_AIR:
 		if _has_surface_below_tuck(crouch_delta):
-			# Под поджатыми ногами уступ: встаём на него, если сверху есть место.
 			if test_move(global_transform, Vector3.UP * crouch_delta):
 				return
 			_shift_origin_up(crouch_delta)
 			_apply_collider(Posture.STAND)
 		else:
-			# Просто выпрямляемся в воздухе (ноги опускаются вниз).
 			_apply_collider(Posture.STAND)
 
 
@@ -390,8 +325,6 @@ func _has_surface_below_tuck(depth: float) -> bool:
 
 
 func _shift_origin_up(shift: float) -> void:
-	# Сдвигаем корпус вверх, но компенсируем позицию Head, чтобы камера
-	# не дёргалась в мировых координатах.
 	global_position.y += shift
 	head.position.y -= shift
 
@@ -417,15 +350,9 @@ func _apply_collider(new_posture: int) -> void:
 			_current_top = _stand_top
 			collision_shape.position.y = _current_top - _shape_max_y * CROUCH_SCALE
 
-	# Визуальная модель (капсула) повторяет высоту коллайдера.
 	var mesh_height := _current_top - _current_bottom
 	player_mesh.scale.y = mesh_height / 2.0
 	player_mesh.position.y = (_current_bottom + _current_top) * 0.5
-
-
-# ============================================================================
-#  РАЗБРОС СТРЕЛЬБЫ
-# ============================================================================
 
 func _get_spread_degrees() -> float:
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
@@ -434,14 +361,9 @@ func _get_spread_degrees() -> float:
 
 	var mult := 1.0
 	if move_ratio > 0.05:
-		# На ходу разброс растёт от 3x до 5x в зависимости от скорости.
 		mult = lerpf(MOVE_SPREAD_MIN, MOVE_SPREAD_MAX, move_ratio)
 	if not is_on_floor():
 		mult = maxf(mult, AIR_SPREAD_MULT)
-
-	# Присед сохраняет точность при медленном скольжении — ПОКА ЗАКОММЕНТИРОВАНО:
-	# if posture != Posture.STAND:
-	#     mult = 1.0
 
 	return BASE_SPREAD_DEG * mult
 
@@ -451,12 +373,6 @@ func _get_spread_rotation() -> Basis:
 	var angle := randf() * TAU
 	var radius := sqrt(randf()) * spread_rad
 	return Basis.from_euler(Vector3(sin(angle) * radius, cos(angle) * radius, 0.0))
-
-
-# ============================================================================
-#  ======= ПОКА ЗАКОММЕНТИРОВАНО (код есть, но не работает) =======
-# ============================================================================
-
 
 # ----------------------------------------------------------------------------
 #  1) ТИХИЙ ШАГ (Shift) И ПРИСЕД (Ctrl): звук шагов и бонус точности
@@ -594,3 +510,16 @@ func _get_spread_rotation() -> Basis:
 #
 # const RUN_BOOST_IMPULSE := 60.0   # добавочный импульс верхнему игроку, ед/с
 # const RUN_BOOST_JUMP := 80.0      # добавочный подброс вверх, ед/с
+var right_hand = true
+var viewmodel_right_x = 0.0
+var ak_right_x = 0.0
+
+func _process(delta):
+	if Input.is_action_just_pressed("switchhands"):
+		right_hand = not right_hand
+		if right_hand: 
+			gun_position.position.x = viewmodel_right_x
+			ak_weapon.position.x = ak_right_x
+		else:
+			gun_position.position.x = -viewmodel_right_x
+			ak_weapon.position.x = -ak_right_x

@@ -1,4 +1,4 @@
-class_name Npcwq
+class_name Npc
 extends CharacterBody3D
 @onready var navigator = $NavigationAgent3D
 var player: CharacterBody3D
