@@ -44,6 +44,7 @@ var posture: int = Posture.STAND
 @onready var camera = $Head/Camera3D
 @onready var ak_weapon: Node3D = $Head/Camera3D/WeaponPosition/AK47
 @onready var usp_weapon: Node3D = $Head/Camera3D/WeaponPosition/USP
+@onready var hp = $HealthComponent
 var weapon_animation: AnimationPlayer
 var weapon_barrel: RayCast3D
 var _weapons: Dictionary = {}
@@ -70,6 +71,7 @@ var _camera_local_y := 0.0
 
 
 func _ready() -> void:
+	hp.died.connect(_on_died)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_setup_collider()
 	_setup_weapons()
@@ -523,3 +525,6 @@ func _process(delta):
 		else:
 			gun_position.position.x = -viewmodel_right_x
 			ak_weapon.position.x = -ak_right_x
+			
+func _on_died():
+	queue_free()
