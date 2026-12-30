@@ -3,7 +3,13 @@ extends CharacterBody3D
 @onready var navigator = $NavigationAgent3D
 var player: CharacterBody3D
 @export var speed = 5.0
+@onready var hp = $HealthComponent
+@onready var hp_label = $HpLabel
+var hp2show = -1
+
+
 func _ready() -> void:
+	hp.died.connect(_on_died)
 	await get_tree().physics_frame
 	player = get_tree().get_first_node_in_group("player") as CharacterBody3D
 	navigator.target_position = player.global_position
@@ -23,5 +29,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	
 		
-	
-	
+func _on_died():
+	queue_free()
+func _process(delta: float) -> void:
+	if hp2show != hp.current_hp:
+		hp2show = hp.current_hp
+		hp_label.text = "%d / %d hp" % [hp2show, hp.max_hp]
